@@ -34,6 +34,7 @@
             <th></th>
             <th></th>
             <th></th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -78,6 +79,16 @@
               </a>
             </td>
             <td>
+              {% if not row.username.startswith('IAM:') %}
+              <a href="#" class="btn btn-sm btn-secondary"
+                data-toggle="tooltip" rel="tooltip" title="Update Password"
+                onclick="openUpdatePassword('{{ row.username }}')">
+                <span class="sr-only">Update Password</span>
+                <i class="fa fa-key"></i>
+              </a>
+              {% endif %}
+            </td>
+            <td>
               <a href="#" class="btn btn-sm btn-secondary"
                 data-toggle="tooltip" rel="tooltip" title="Delete User"
                 onclick="deleteUser('{{ row.username }}')">
@@ -95,7 +106,7 @@
                 <i class="fa fa-plus-circle"></i>
               </a>
             </td>
-            <td></td><td></td><td></td><td></td><td></td><td></td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
           </tr>
         </tbody>
       </table>
@@ -150,6 +161,30 @@
           </tr>
         </tbody>
       </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="updatePasswordModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Update Password</h5>
+        <button type="button" class="close" data-dismiss="modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="update-password-error" class="alert alert-danger" style="display:none;"></div>
+        <div class="form-group">
+          <label>New Password</label>
+          <input type="password" id="new-password-input" class="form-control"
+                 placeholder="Must contain uppercase, lowercase, and a digit">
+          <small class="form-text text-muted">Must contain uppercase, lowercase, and a digit.</small>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="submitUpdatePassword()">Update</button>
+      </div>
     </div>
   </div>
 </div>
@@ -224,6 +259,37 @@
       })
       .catch(() => location.reload());
     }
+  }
+
+  let _updatePasswordUser = null;
+
+  function openUpdatePassword(userName) {
+    _updatePasswordUser = userName;
+    $('#new-password-input').val('');
+    $('#update-password-error').hide().text('');
+    $('#updatePasswordModal').modal('show');
+  }
+
+  function submitUpdatePassword() {
+    const password = $('#new-password-input').val();
+    fetch(`${_prefix}/update_password`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_name: _updatePasswordUser, password: password })
+    })
+    .then(response => response.json())
+    .then(data => {
+      if (data.Status === 'Succeeded') {
+        $('#updatePasswordModal').modal('hide');
+        sessionStorage.setItem('flash_success', `Password for "${_updatePasswordUser}" has been updated.`);
+        location.reload();
+      } else {
+        $('#update-password-error').text(data.message || 'Failed to update password.').show();
+      }
+    })
+    .catch(() => {
+      $('#update-password-error').text('An unexpected error occurred.').show();
+    });
   }
 
   function updateEditDBGrant(userName, status) {

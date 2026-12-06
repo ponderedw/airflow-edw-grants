@@ -341,6 +341,11 @@ class EditUserBody(BaseModel):
     roles: list[str]
 
 
+class UpdatePasswordBody(BaseModel):
+    user_name: str
+    password: str
+
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
@@ -397,6 +402,21 @@ async def disable_user(body: DisableUserBody):
     except Exception as e:
         print(f"PLUGIN FAILURE: {e}")
         return JSONResponse({"Status": "Failed"}, status_code=500)
+
+
+@app.put("/update_password")
+async def update_password(body: UpdatePasswordBody):
+    pw_error = _validate_redshift_password(body.password)
+    if pw_error:
+        return JSONResponse({"Status": "Failed", "message": pw_error}, status_code=400)
+    try:
+        sanitize_identifiers([body.user_name])
+        quoted = quote_identifier(body.user_name)
+        _execute([(f"ALTER USER {quoted} PASSWORD %s", (body.password,))])
+        return JSONResponse({"Status": "Succeeded"})
+    except Exception as e:
+        print(f"PLUGIN FAILURE: {e}")
+        return JSONResponse({"Status": "Failed", "message": str(e)}, status_code=500)
 
 
 @app.get("/add_role_page", response_class=HTMLResponse)
