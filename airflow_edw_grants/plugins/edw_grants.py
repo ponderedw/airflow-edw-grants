@@ -40,7 +40,7 @@ _metadata = MetaData()
 # Use lowercase table names so the PostgreSQL dialect doesn't quote them,
 # keeping them case-insensitive on Redshift.
 pg_user_t = Table(
-    "pg_user", _metadata, Column("usename", String), Column("passwd", String), Column("usesuper", String), schema="pg_catalog"
+    "pg_user", _metadata, Column("usename", String), Column("usesuper", String), schema="pg_catalog"
 )
 svv_roles_t = Table(
     "svv_roles", _metadata, Column("role_name", String), schema="pg_catalog"
@@ -157,7 +157,6 @@ def get_roles_dependencies() -> list[dict]:
 def get_users(database_name: str) -> list[dict]:
     query = select(
         pg_user_t.c.usename.label("username"),
-        pg_user_t.c.passwd.label("passwd"),
         pg_user_t.c.usesuper.label("usesuper"),
         svv_roles_t.c.role_name,
         func.has_database_privilege(
@@ -181,9 +180,8 @@ def get_users(database_name: str) -> list[dict]:
         .agg(lambda x: list(set(x)))
         .reset_index()
     )
-    df_unique = df[["username", "can_create", "passwd", "usesuper"]].drop_duplicates()
+    df_unique = df[["username", "can_create", "usesuper"]].drop_duplicates()
     df = df_unique.merge(df_roles, on="username")
-    df["disabled"] = df["passwd"] == "disabled"
     df["superuser"] = df["usesuper"].astype(bool)
     return df.sort_values(by=["username"]).to_dict("records")
 
@@ -330,10 +328,6 @@ class DisableUserBody(BaseModel):
     user_name: str
 
 
-class EnableUserBody(BaseModel):
-    user_name: str
-    password: str
-
 
 class UpdateDbGrantBody(BaseModel):
     username: str
@@ -412,20 +406,6 @@ async def disable_user(body: DisableUserBody):
         print(f"PLUGIN FAILURE: {e}")
         return JSONResponse({"Status": "Failed"}, status_code=500)
 
-
-@app.put("/enable_user")
-async def enable_user(body: EnableUserBody):
-    pw_error = _validate_redshift_password(body.password)
-    if pw_error:
-        return JSONResponse({"Status": "Failed", "message": pw_error}, status_code=400)
-    try:
-        sanitize_identifiers([body.user_name])
-        quoted = quote_identifier(body.user_name)
-        _execute([(f"ALTER USER {quoted} PASSWORD %s", (body.password,))])
-        return JSONResponse({"Status": "Succeeded"})
-    except Exception as e:
-        print(f"PLUGIN FAILURE: {e}")
-        return JSONResponse({"Status": "Failed", "message": str(e)}, status_code=500)
 
 
 @app.put("/update_password")
