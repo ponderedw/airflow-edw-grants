@@ -97,7 +97,9 @@ def _conn_info() -> dict:
 
 def _raw_conn():
     """Open a fresh psycopg2 connection to Redshift."""
-    return psycopg2.connect(**_conn_info())
+    info = _conn_info()
+    print(f"PLUGIN CONNECT: host={info['host']} user={info['user']} db={info['dbname']}")
+    return psycopg2.connect(**info)
 
 
 def get_edw_database() -> str:

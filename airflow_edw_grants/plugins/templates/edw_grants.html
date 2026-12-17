@@ -244,6 +244,14 @@
     alert.innerHTML = `<button type="button" class="close" data-dismiss="alert">&times;</button>${_flashMsg}`;
     document.getElementById('flash-container').appendChild(alert);
   }
+  const _flashError = sessionStorage.getItem('flash_error');
+  if (_flashError) {
+    sessionStorage.removeItem('flash_error');
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-danger alert-dismissible';
+    alert.innerHTML = `<button type="button" class="close" data-dismiss="alert">&times;</button>${_flashError}`;
+    document.getElementById('flash-container').appendChild(alert);
+  }
 
   function _showConfirm(title, message, okLabel, onConfirm) {
     $('#confirmModalTitle').text(title);
@@ -290,8 +298,13 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_name: userName })
       })
-      .then(() => {
-        sessionStorage.setItem('flash_success', `User "${userName}" has been disabled and can no longer log in.`);
+      .then(response => response.json())
+      .then(data => {
+        if (data.Status === 'Succeeded') {
+          sessionStorage.setItem('flash_success', `User "${userName}" has been disabled and can no longer log in.`);
+        } else {
+          sessionStorage.setItem('flash_error', `Failed to disable "${userName}": ${data.message || 'unknown error'}`);
+        }
         location.reload();
       })
       .catch(() => location.reload());
